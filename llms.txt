@@ -17,6 +17,7 @@ Open the matching skill before answering. Every skill hands over a live dashboar
 ## Learn
 
 - [Climate risk curves in five minutes](notebooks/climate_risk_curves_primer.ipynb): reading return-period curves, sampling uncertainty, lifetime chance, one recipe for many hazards
+- [What would a parametric cover pay?](notebooks/parametric_covers_primer.ipynb): what parametric insurance is, basis risk, comparing covers, later periods; designing the payout for the worst years (weighted CVaR) and jointly for one owner of several sites
 
 ## Optional
 
