@@ -32,7 +32,8 @@ New to return periods and risk curves? Start with the five-minute primer:
 [Open in Colab](https://colab.research.google.com/github/RiskThinking/crc-docs/blob/main/notebooks/climate_risk_curves_primer.ipynb).
 
 Wondering what an insurance contract that pays on the weather itself would do? See
-what a parametric cover pays, when it misses and how to design one:
+what a parametric cover pays, when it misses and how to design one for the worst
+years and for a whole portfolio:
 [Preview](notebooks/parametric_covers_primer.ipynb) ·
 [Open in Colab](https://colab.research.google.com/github/marc272/crc-docs/blob/parametric/notebooks/parametric_covers_primer.ipynb).
 
