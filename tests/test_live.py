@@ -7,6 +7,7 @@ Opt in with ``CRC_DOCS_LIVE=1``. Runs use the small CI configuration
 import base64
 import json
 import os
+import urllib.request
 from pathlib import Path
 
 import nbclient
@@ -23,6 +24,16 @@ NOTEBOOKS = sorted(
     if json.loads(path.read_text())["metadata"].get("crc_docs", {}).get("ci")
 )
 PLOTLY = "application/vnd.plotly.v1+json"
+
+
+def current_crc_open_release() -> str:
+    """The release ID that CRC Open's public pointer names right now."""
+    from pipelines.how_hot_will_it_get import CRC_OPEN
+
+    # The data host refuses urllib's default user agent.
+    request = urllib.request.Request(CRC_OPEN, headers={"User-Agent": "crc-docs"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return json.load(response)["release"]["id"]
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=str)
@@ -59,8 +70,14 @@ def test_how_hot_pipeline(tmp_path: Path) -> None:
         ["--output", str(tmp_path), "--station-years", "2005", "2024", "--skip-cdt"]
     )
     assert summary["a_station"]["available"]
-    shift = summary["b_crc_open"]["baseline_1_in_10_becomes_every_n_years"]
-    assert shift[2080] < shift[2025]
+    crc_open = summary["b_crc_open"]
+    # A reuse cache keeps the release it first recorded; the run must read the
+    # release that CRC Open publishes today.
+    assert crc_open["release"] == current_crc_open_release()
+    # Periods come from the release; compare the first and last ones it holds.
+    first, *_, last = crc_open["windows"]
+    shift = crc_open["baseline_1_in_10_becomes_every_n_years"]
+    assert shift[last] < shift[first]
     assert (tmp_path / "return_levels.csv").read_text().count("\n") > 10
 
 
@@ -81,10 +98,11 @@ def test_how_hot_cdt() -> None:
 def test_how_hard_rain_pipeline(tmp_path: Path) -> None:
     from pipelines.how_hard_will_it_rain import main
 
+    # ERA5's hourly 0.25 degree store reads about 16 GB per year: skipped here.
     summary = main(
-        ["--output", str(tmp_path), "--era5-years", "2018", "2021", "--skip-cdt"]
+        ["--output", str(tmp_path), "--skip-era5", "--skip-cdt", "--short-link", "no"]
     )
-    assert summary["a_era5"]["available"]
+    assert summary["a_era5"] == {"available": False, "reason": "skipped"}
     crc_open = summary["b_crc_open"]
     assert crc_open["late_1_in_10_mm"] > crc_open["baseline_1_in_10_mm"]
     assert (tmp_path / "return_levels.csv").read_text().count("\n") > 10
@@ -123,20 +141,16 @@ def test_which_sites_pipeline(tmp_path: Path) -> None:
             str(sites),
             "--output",
             str(tmp_path / "out"),
-            "--era5-years",
-            "2018",
-            "2021",
+            "--skip-era5",  # about 16-20 GB per year and hazard
             "--skip-cdt",
         ]
     )
-    assert summary["a_era5"]["available"]
     table = summary["b_crc_open"]["one_in_10"]
     assert set(table) == {"Phoenix", "Toronto", "Miami"}
     assert all(table[site]["tx_max"]["change"] > 0 for site in table)
     assert set(summary["b_crc_open"]["largest_change"]) == {
         "tx_max",
         "rx1day",
-        "hot_days",
         "fwi",
     }
 
@@ -154,14 +168,16 @@ def test_which_sites_cdt() -> None:
     ]
     table = cdt_answer(sites)["one_in_10"]
     for site in table:
-        hot = table[site]["hot_days"]
+        hot = table[site]["tx_max"]
         assert hot["ssp585 2070-2090"] > hot["historic 2010"]
 
 
 def test_will_my_farm_get_drier_pipeline(tmp_path: Path) -> None:
     from pipelines.will_my_farm_get_drier import main
 
-    summary = main(["--output", str(tmp_path), "--skip-edo", "--skip-cdt"])
+    summary = main(
+        ["--output", str(tmp_path), "--skip-edo", "--skip-cdt", "--short-link", "no"]
+    )
     measures = summary["b_crc_open"]["measures"]
     assert measures["longest_dry_spell_1_in_10_days"]["change_percent"] > 0
     assert measures["annual_rain_1_in_10_dry_mm"]["change_percent"] < 0
@@ -195,13 +211,16 @@ def test_how_exposed_pipeline(tmp_path: Path) -> None:
         ["--output", str(tmp_path), "--bounds", *tampa_bay, "--region", "FL"]
         + ["--skip-cdt"]
     )
-    assert summary["a_public"]["locations"]["count"] > 10
+    # Overture places change with every release; any match proves the read.
+    count = summary["a_public"]["locations"]["count"]
+    assert count > 0
     assert 0 < summary["a_public"]["hurricanes"]["share_with_any"] <= 1
     damage = summary["b_crc_open"]["average_expected_damage_pct"]
-    assert damage["hot_days"]["late"] > damage["hot_days"]["early"]
-    assert (tmp_path / "locations.csv").read_text().count("\n") > 10
+    assert damage["rx1day"]["late"] > damage["rx1day"]["early"] > 0
+    assert damage["cyclone"]["early"] > 0
+    assert (tmp_path / "locations.csv").read_text().count("\n") > count
     geojson = json.loads((tmp_path / "locations.geojson").read_text())
-    assert len(geojson["features"]) == summary["a_public"]["locations"]["count"]
+    assert len(geojson["features"]) == count
     assert any(
         k.startswith("hurricanes_within_50km_since_")
         for k in geojson["features"][0]["properties"]

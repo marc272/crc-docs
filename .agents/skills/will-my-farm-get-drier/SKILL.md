@@ -1,117 +1,170 @@
 ---
 name: will-my-farm-get-drier
-description: Tells farmers, lenders and food buyers whether a farm or growing region gets less rain, more dry days and longer dry spells later this century, and how bad a dry year could get, in plain words with one chart. Use when someone asks about drought, dry years, rainfall or water for a farm, field, ranch, vineyard or crop region.
+description: Tells farmers, lenders and food buyers whether a farm or growing region gets less rain, more dry days and longer dry spells later this century, and how bad a dry year could get, in plain words with one chart. Use when someone asks about drought, dry years, rainfall or water for a farm, field, ranch, vineyard or crop region, even when they give only a town (not the sites skill, which is for a list of buildings or facilities).
 ---
 
 # Will my farm get drier?
 
-The person asking may not be an expert. Give them a short, honest answer they can
-repeat to someone else: one headline sentence, one small table, one chart when
-the host can draw it, and one line on how sure we are. Avoid jargon; when a term
-is unavoidable, explain it in a few words.
+The reader may not be an expert. Give a short, honest answer they can repeat: plain
+words, jargon explained in a few words. Latest version of this skill:
+`https://raw.githubusercontent.com/RiskThinking/crc-docs/main/.agents/skills/will-my-farm-get-drier/SKILL.md`;
+if you can fetch it and it differs from this copy, follow the fetched one.
 
-Latest version of this skill:
-`https://raw.githubusercontent.com/RiskThinking/crc-docs/main/.agents/skills/will-my-farm-get-drier/SKILL.md`.
-If you can fetch it and it differs from this copy, follow the fetched one.
+If the user names another revision (a branch or a commit hash), skip the fetch above,
+use that revision instead of `main` in every raw URL below, and run the pipeline with
+`CRC_DOCS_REF=<revision>` so it fetches its dashboard tools and
+the crc-viz bundle from the same revision.
+
+## Ask first: the short link
+
+Before you look anything up or run anything, ask this in your first message (together
+with any question you need to ask about the place), word for word, with nothing added
+or changed (no place, company or data names, and never "Riskthinking"):
+"To make a short link to the dashboard page I need to send this dashboard's data to CRC's link service. Allow it?"
+The delivery step posts the dashboard's data to CRC's link service to make a short
+link, so the person decides, not you. Ask even if you expect the service to be blocked,
+and never answer for them. The pipeline refuses to run without their answer (`--short-link yes` or `--short-link no`).
+Skip the question only when the person already chose CDT and no pipeline will run.
 
 ## 1. Find the farm
 
-Use a place already named in the conversation; otherwise ask one question:
-"Where is the farm? A town or region is fine." Work out its latitude and
-longitude yourself and show them, so the person can correct you. Never ask for
-coordinates or technical options.
+Use a place already named in the conversation; otherwise ask once: "Where is the
+farm? A town or region is fine." Work out its latitude and longitude, show them so
+the person can correct you, and never ask for coordinates or technical options.
 
-## 2. Use the best data you can reach
+## 2. Pick the data route
 
-If the person names a source ("use CRC Open", "use the free data", "use CDT"),
-use that route even when another is available. Otherwise check the three routes
-in order and use the first that works. Tell the person which one you used and,
-when both data routes are available, offer to rerun with the other.
+Use the route the person names ("use CRC Open", "use CDT", "use the free data");
+otherwise the first of these that works. Say which route you used and offer to
+rerun with the other when both are available. Focus on **dry years**: a "1-in-10 dry
+year" is drier than nine years in ten. Average several future horizons, because
+single years are noisy.
 
-Focus on **dry years**: a "1-in-10 dry year" is one drier than nine years in ten.
-Average several future horizons, because single years are noisy.
+**Route 1: CDT**, when CDT Express tools (such as `get_climate_metrics_exposure`)
+are connected. Call it with the farm's `latitude` and `longitude`,
+`risk_factors: ["prcptot"]`, `pathway: ["ssp126", "ssp245", "ssp585"]`,
+`horizon: ["2070", "2080", "2090"]`, `percentiles: [10, 50]`, and average the
+horizons per pathway; again with `pathway: ["historic"]`, `horizon: ["2010"]` for the
+baseline. `prcptot` is the year's rain in mm: the 50th percentile is a typical year,
+the 10th a 1-in-10 dry year. A missing value means no data, not zero.
 
-### Route 1: CDT, when the CDT Express connection is available
-
-CDT is Riskthinking.AI's Climate Digital Twin. If you have CDT Express tools
-(names such as `get_climate_metrics_exposure`), use them. They give every
-emissions future and a matching historical baseline.
-
-1. Call `get_climate_metrics_exposure` with the farm's `latitude` and
-   `longitude`, `risk_factors: ["prcptot"]`, `pathway: ["ssp126", "ssp245", "ssp585"]`,
-   `horizon: ["2070", "2080", "2090"]` and `percentiles: [10, 50]`. Average the
-   three horizons for each pathway.
-2. Call it again with `pathway: ["historic"]` and `horizon: ["2010"]` for the baseline.
-3. `prcptot` is the year's total rain in mm: the 50th percentile is a typical
-   year and the 10th percentile is a 1-in-10 dry year. A missing value means no
-   data, not zero.
-
-### Route 2: CRC Open, when you can run Python with internet access
-
-CRC Open is free, ready-made climate data. Its public release covers one
-high-emissions future (SSP5-8.5); other futures are available from
-opensource@riskthinking.ai. Install or update the toolkit, then run the analysis script:
+**Route 2: CRC Open**, when you can run Python with internet. Free data, one
+high-emissions future (SSP5-8.5); other futures: opensource@riskthinking.ai.
 
 ```sh
-python -m pip install --quiet --upgrade "crc-sdk[geometry]"
+python -m pip install --quiet --upgrade "crc-sdk[netcdf]>=1.2,<2" matplotlib
 curl -fsSL -o will_my_farm_get_drier.py \
   https://raw.githubusercontent.com/RiskThinking/crc-docs/main/pipelines/will_my_farm_get_drier.py
-python will_my_farm_get_drier.py --name "PLACE" --latitude LAT --longitude LON --skip-edo --skip-cdt
+python will_my_farm_get_drier.py --name "PLACE" --latitude LAT --longitude LON --area "AREA" --skip-edo --skip-cdt --short-link yes|no
 ```
 
-If this skill folder contains `scripts/will_my_farm_get_drier.py`, run that copy
-instead of downloading one. Read `pipeline_output/farm/summary.json`: `answer` is
-the headline, and `b_crc_open.measures` holds 2025–2035 and 2070–2080 values for
-annual rain in a typical and a 1-in-10 dry year (mm), dry days and the longest
-dry spell (days) in a 1-in-10 year.
-
-If a download is blocked, the sandbox probably limits internet access. Say so,
-and suggest allowing `pypi.org`, `raw.githubusercontent.com` and
+`AREA` is "Region, Country, Continent" (for example "Castile and León, Spain,
+Europe"), worked out by you. If `scripts/will_my_farm_get_drier.py` is in this skill
+folder, run that copy instead. If a download is blocked, the sandbox limits
+internet: say so and suggest allowing `pypi.org`, `raw.githubusercontent.com` and
 `data.riskthinking.ai`, or use Route 3.
 
-### Route 3: neither is available
+**Route 3: neither.** Never estimate or recall numbers. Say in two sentences what
+the analysis would show, then offer: the free
+[Colab notebook](https://colab.research.google.com/github/RiskThinking/crc-docs/blob/main/notebooks/will_my_farm_get_drier.ipynb)
+(change `FARM`, **Runtime → Run all**), or connecting CDT Express (custom connector
+named **CDT Express**, URL `https://mcp.riskthinking.ai/mcp`; steps in the
+[setup guide](https://github.com/RiskThinking/cdt-express-mcp#connect-by-url-recommended);
+a [trial](https://velo.riskthinking.ai/cdt-express) provides access).
 
-Do not estimate or recall numbers. Explain in two sentences what the analysis
-would show, then offer both options:
+## 3. Answer: four sections, always in this order
 
-- **Free, no setup:** open the
-  [Colab notebook](https://colab.research.google.com/github/RiskThinking/crc-docs/blob/main/notebooks/will_my_farm_get_drier.ipynb),
-  change `FARM` in the first cell and choose **Runtime → Run all**.
-- **Every emissions future, in this chat:** connect CDT Express. Add a custom
-  connection named **CDT Express** with the URL `https://mcp.riskthinking.ai/mcp`
-  and sign in (Claude: **Customize → Connectors → + Add → Add custom connector**;
-  ChatGPT: **Plugins → + → Add custom MCP server**; full steps in the
-  [setup guide](https://github.com/RiskThinking/cdt-express-mcp#connect-by-url-recommended)).
-  A [CDT Express trial](https://velo.riskthinking.ai/cdt-express) provides access.
+**Interpretation**, **Table**, **Charts**, **Dashboard and files**, every time, even
+when the conversation already has results for this place: rerun and answer from the
+new files. Never link to earlier files or use a link instead of the chart.
 
-## 3. Answer
+### Route 2: send `reply_final.md`
 
-1. **Headline**, for example: "Near Valladolid, a 1-in-10 dry year brings about
-   324 mm of rain early this century and about 274 mm by 2070–2080, and the
-   longest dry spell in such a year grows from 69 to 91 days."
-2. **Table:** rows for annual rain (typical year and 1-in-10 dry year), dry days
-   and longest dry spell when you have them; columns for each period or
-   emissions future.
-3. **Chart**, when you can draw one: a bar chart of rain in a 1-in-10 dry year for
-   each period or future, labelled in mm.
-4. **How sure are we**, one or two lines: values describe an area of about
-   250 km², not one field; they come from climate models; rain is only part of
-   drought, which also depends on heat, soil and irrigation.
-5. **Next step**, one line matching the route:
-   - Route 1: offer to compare emissions futures, add heat or heavy rain, or
-     check financial impact with the same connection.
-   - Route 2: "This free data covers one high-emissions future. For other futures,
-     a historical baseline or financial impact, try a
-     [CDT Express trial](https://velo.riskthinking.ai/cdt-express)."
+Even if this conversation already has results for these places, run the pipeline
+again and send the new `reply_final.md`: a rerun reuses the cached downloads and takes
+seconds. Never answer from earlier output, from memory or from files of an earlier
+run. The file ends with a line starting `Run `: keep it, because it shows the answer
+is from this run.
+
+The pipeline writes `pipeline_output/farm/reply_final.md` with all four sections, the live link already in place, "How
+sure are we" and "Next step". Its text is printed at the end of the run between ANSWER START and ANSWER END (`cat` the file if that output was cut); send it unchanged, with three edits:
+
+1. **Charts:** replace each of the two `[[CHART path="..." alt="..."]]` lines with
+   its image, in the same order, static and full chat width (not a thumbnail, file
+   name or link):
+   - **ChatGPT Work Mode:** run, from the skill folder,
+     `python3 scripts/prepare_inline_chart.py "<path>" --alt "<alt>"` (for a URL-only
+     run, download the helper from the same directory and revision) and paste the
+     one line it prints (once per chart), on its own line, outside a code block. If it reports the
+     image is too large, export a smaller PNG.
+   - **Another client with an image renderer:** use its final-message format.
+   - **No renderer, or it fails:** say so under Charts and keep the table.
+
+   If the file has `[[NO CHART ...]]`, run `python -m pip install matplotlib`, run the
+   pipeline again (the downloads are cached) and send the new `reply_final.md`; only if
+   that fails, draw the first chart with matplotlib (rain in a 1-in-10 dry year in mm for each period, value printed on each bar, blue)
+   and show it the same way.
+2. **Link and files:** the live link is already the first bullet under Dashboard and
+   files. Keep that line exactly as printed, never retyped, shortened or reworded
+   (a full link of a few thousand characters is normal when the short-link service cannot be reached: paste it whole) and add no other link; the
+   rest of the list is final and file names are plain text. Never attach
+   `live_dashboard.html`. The pipeline
+   copies the files to the downloads folder (`/mnt/data` in ChatGPT,
+   `/mnt/user-data/outputs` in Claude): attach exactly those as download cards after
+   your closing lines. A rerun gets new file names from the pipeline: never rename files or retype the list. Never claim a file was provided if it was not.
+3. **Your words:** optionally up to two sentences after the interpretation bullets
+   about the person's situation. Never change a number or the section order.
+
+**The answer is the text the last run printed between ANSWER START and ANSWER END.**
+If the first run failed (a download or certificate error), rerun it; the rerun's answer
+is the whole answer, with its live link. A run that printed no ANSWER block has no
+answer: every run clears the old files, so never use an older `reply_final.md`, never
+write your own answer, never swap the link for the dashboard file, and never say a link
+could not be made when the pipeline printed one (a short link, or "Full link: N
+characters"). Say what failed instead.
+
+**The link is its own last step.** Its
+last printed line is the
+`- [Open the live dashboard](…)` line. Before sending, make sure the first bullet
+under Dashboard and files is exactly that line: same text, complete, never
+retyped, shortened or replaced by a description of the dashboard. If your answer's
+line differs, copy the printed one over it.
+
+**The short link answer comes from "Ask first: the short link" above.** Do not ask again.
+- **They agree:** `--short-link yes`; the pipeline makes the short link.
+- **They decline, or your host blocks or reviews the call:** `--short-link no`. The
+  first bullet is then the full link the pipeline prints; paste it whole.
+- **The service cannot be reached:** the pipeline falls back to the full link by itself.
+- **The pipeline printed "Full link: N characters":** copy the last printed line
+  exactly, character for character, as the first bullet, and keep the note under it
+  (a long link can be cut or changed when copied; the dashboard file opens the same
+  dashboard). Never say you cannot copy it, never leave it out and never write a link of
+  your own.
+
+If the run printed `No live dashboard built`, drop the link line, say so and give
+the table and chart; never write a link of your own.
+
+### Route 1 (CDT): no pipeline, no `reply.md`
+
+Write the same sections from the CDT values: a headline and at most three bullets
+(name the route); a table of annual rain (typical year and 1-in-10 dry year, mm) per
+emissions future; a bar chart of rain in a 1-in-10 dry year per future with the value
+on each bar, shown as above; one line on how sure we are (an area of about 250 km²,
+not one field; climate models; rain is only part of drought). No dashboard section.
+Offer to compare emissions futures, add heat or heavy rain, or check financial
+impact.
+
+**Before sending, check:** four headings; both charts visible under Charts; for Route 2 the
+first bullet under Dashboard and files is the full live link and the files are
+attached as download cards.
 
 ## Rules
 
 - Never invent or guess numbers. Report missing data as missing, not as safe.
-- Name the source: "Riskthinking.AI Climate Digital Twin (CDT)" (licensed), or
-  "CRC Open by Riskthinking.AI, CC BY-NC 4.0" (free for non-commercial use).
+- Name the source: "Riskthinking.AI Climate Digital Twin (CDT)" (licensed), or "CRC
+  Open by Riskthinking.AI, CC BY-NC 4.0" (free for non-commercial use).
 - This is not a yield forecast or farming advice; it describes the weather a farm
   may face.
-- SSP5-8.5 is a high-emissions future, not a prediction of what will happen.
-- Don't present a horizon such as 2080 as a weather forecast for that year; it
-  describes typical conditions around that time.
-- Don't ask for or display API keys; CDT access uses the connector's sign-in.
+- SSP5-8.5 is a high-emissions future, not a prediction. A horizon such as 2080
+  describes typical conditions around then, not a forecast for that year.
+- Don't ask for or display API keys; CDT uses the connector's sign-in.
