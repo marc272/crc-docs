@@ -1,189 +1,196 @@
 ---
 name: which-sites-are-most-at-risk
-description: Ranks a list of places (stores, offices, warehouses, plants, homes) by how much their climate changes later this century, hazard by hazard, in plain words with one chart. Use when someone asks which of several sites, locations or properties is most at risk from climate change, heat, heavy rain or wildfire.
+description: Ranks a list of places (stores, offices, warehouses, plants, homes) by how much their climate changes later this century, hazard by hazard, in plain words with one chart. Use when someone asks which of several sites, locations or properties is most at risk from climate change, heat, heavy rain or wildfire. Not for one farm or one place (use the farm, heat or rain skills).
 ---
 
 # Which of my sites are most at risk?
 
-The person asking may not be an expert. Give them a short, honest answer they can
-act on: a headline naming the sites that change most and from what, one table,
-one chart when the host can draw it, and one line on how sure we are. Avoid
-jargon; when a term is unavoidable, explain it in a few words.
-
-Latest version of this skill:
+Every raw URL below points at the `main` branch. If the user names a different
+revision, swap it into those URLs; in a matching crc-docs checkout, use the local
+copies. When you run a pipeline from a revision other than `main`, also set
+`CRC_DOCS_REF=<revision>` so it fetches its dashboard tools and
+the crc-viz bundle from the same revision;
+a revision is a branch or a commit hash. This skill's file is
 `https://raw.githubusercontent.com/RiskThinking/crc-docs/main/.agents/skills/which-sites-are-most-at-risk/SKILL.md`.
-If you can fetch it and it differs from this copy, follow the fetched one,
-unless you are inside a checkout of the crc-docs repository: then this copy and
-the repository's own `pipelines/` and `tools/` are newer than the published
-ones, so use them and do not download replacements.
+
+The reader may not be an expert: plain words, no jargon, no invented numbers. Never
+ask for coordinates or technical options.
+
+## Ask first: the short link
+
+Before you look anything up or run anything, ask this in your first message (together
+with any question you need to ask about the place), word for word, with nothing added
+or changed (no place, company or data names, and never "Riskthinking"):
+"To make a short link to the dashboard page I need to send this dashboard's data to CRC's link service. Allow it?"
+The delivery step posts the dashboard's data to CRC's link service to make a short
+link, so the person decides, not you. Ask even if you expect the service to be blocked,
+and never answer for them. The pipeline refuses to run without their answer (`--short-link yes` or `--short-link no`).
+Skip the question only when the person already chose CDT and no pipeline will run.
 
 ## 1. Collect the sites
 
-Use places already in the conversation or an attached file. Otherwise ask one
-question: "Which places should I compare? Names or addresses are fine." Work out
-each latitude and longitude yourself and show them in a short list, so the person
-can correct you. Give every site a short unique name. Never ask for coordinates
-or technical options. Up to about 25 sites works well in a chat; for more,
-suggest the Colab notebook or the script below.
+Use every place already in the conversation or an attached file; else ask once:
+"Which places should I compare? Names or addresses are fine." If the person names a
+company or brand without a list, get its real locations (its own store or office
+directory, or the how-exposed-is-this-company skill's open-map lookup) and map all
+of them. Never invent, sample or trim sites; if you can only get some, say how many
+and from where. Work out each latitude and longitude, show a short list (or the
+count, for more than 25) so the person can correct you, and give every site a short
+unique name. The map takes every site; the table and chart show the leaders. For
+more than about 100 sites, suggest the Colab notebook.
 
-## 2. Use the best data you can reach
+## 2. Pick the data route
 
-If the person names a source ("use CRC Open", "use the free data", "use CDT"),
-use that route even when another is available. Otherwise check the three routes
-in order and use the first that works. Tell the person which one you used and,
-when both data routes are available, offer to rerun with the other.
+Use the route the person names ("use CRC Open", "use CDT", "use the free data");
+otherwise the first that works. Say which you used. Call a route unavailable only
+after trying it: for CRC Open, run the install and the script before saying it
+cannot run. If a download is blocked, name the host and give the allowlist under
+Route 3. If they asked for CRC Open and it truly cannot run, say why in one line and
+stop: never switch to CDT, and never label CDT figures as CRC Open. Compare
+**1-in-10-year** values (10% chance in any year), averaged over several horizons.
 
-Compare **1-in-10-year** values (a level with a 10% chance in any year) and
-average several horizons, because single future years are noisy.
+**Route 1: CDT**, when CDT Express tools (such as `get_climate_metrics_exposure`)
+exist. For each site call it with `latitude`, `longitude`,
+`risk_factors: ["tx_max", "rx1day"]`, `pathway: ["ssp126", "ssp245", "ssp585"]`,
+`horizon: ["2070", "2080", "2090"]`, `return_periods: [10]`, average the horizons per
+pathway; again with `pathway: ["historic"]`, `horizon: ["2010"]` for the baseline.
+`tx_max` is kelvin (subtract 273.15 for °C), `rx1day` is mm; a missing value is no
+data, not zero. Rank by the change from the baseline to 2070-2090, and write
+`sites.geojson`: one point per site with a `title` (name, plus city when known) and
+numeric `tx_max_change`, `rx1day_change` (SSP5-8.5 minus baseline, in °C, mm), plus
+`<hazard>_<pathway>_change` for the other pathways; any absolute `tx_max` in °C,
+never kelvin; leave out values CDT did not return.
 
-### Route 1: CDT, when the CDT Express connection is available
-
-CDT is Riskthinking.AI's Climate Digital Twin. If you have CDT Express tools
-(names such as `get_climate_metrics_exposure`), use them. They give every
-emissions future and a matching historical baseline. For each site:
-
-1. Call `get_climate_metrics_exposure` with the site's `latitude` and
-   `longitude`, `risk_factors: ["tx_max", "hot_days", "rx1day"]`,
-   `pathway: ["ssp126", "ssp245", "ssp585"]`, `horizon: ["2070", "2080", "2090"]`
-   and `return_periods: [10]`. Average the three horizons for each pathway.
-2. Call it again with `pathway: ["historic"]` and `horizon: ["2010"]` for the baseline.
-3. `tx_max` is in kelvin (subtract 273.15 for °C), `hot_days` is a count of days
-   and `rx1day` is millimetres on the wettest day. A missing value means no
-   data, not zero.
-
-Rank the sites by the change from the historical baseline to 2070–2090 under
-each pathway.
-
-Then write `sites.geojson` for the map (see **Map and files** under Route 2): one
-point per site with a `title` property (the site's name, plus its city when known) and numeric properties
-`tx_max_change`, `hot_days_change` and `rx1day_change` (the SSP5-8.5 change from
-the baseline, in °C, days and mm), plus the same for the other pathways as
-`<hazard>_<pathway>_change`. Every `tx_max` value in the file must be in °C, never
-kelvin: the map labels it °C, so subtract 273.15 from any absolute CDT `tx_max`
-before writing it (a change needs no conversion, since 1 K equals 1 °C). Leave out
-any value CDT did not return.
-
-### Route 2: CRC Open, when you can run Python with internet access
-
-CRC Open is free, ready-made climate data. Its public release covers one
-high-emissions future (SSP5-8.5); other futures are available from
-opensource@riskthinking.ai. Write the sites to `sites.csv` with the header
-`site,latitude,longitude` (add a `city` column if you have one: the map title then reads "site (city)"), install or update the toolkit, then run the script:
+**Route 2: CRC Open**, when you can run Python with internet. Free data, one
+high-emissions future (SSP5-8.5); other futures: opensource@riskthinking.ai. It needs
+no account, API key or connector and does not use CDT, so a rejected CDT connection
+says nothing about it. If a browser tool cannot fetch GitHub, use `curl` in a shell.
+Write the sites to `sites.csv` with the header `site,latitude,longitude,city`. Always fill
+`city` (the town or city each site is in; take it from the address or the store
+directory when the person did not give it): charts and the dashboard put it before the
+site name, so a street address alone is not enough. Then run (use `scripts/which_sites_are_most_at_risk.py` from this folder
+or `pipelines/` in a checkout if present):
 
 ```sh
-python -m pip install --quiet --upgrade "crc-sdk[geometry]"
+python -m pip install --quiet --upgrade "crc-sdk>=1.2,<2" matplotlib
 curl -fsSL -o which_sites_are_most_at_risk.py \
   https://raw.githubusercontent.com/RiskThinking/crc-docs/main/pipelines/which_sites_are_most_at_risk.py
-python which_sites_are_most_at_risk.py --sites sites.csv --skip-era5 --skip-cdt
+python which_sites_are_most_at_risk.py --sites sites.csv --area "AREA" [--entity "NAME"] --skip-era5 --skip-cdt --short-link yes|no
 ```
 
-If this skill folder contains `scripts/which_sites_are_most_at_risk.py`, run that
-copy instead of downloading one. It takes a few seconds per site. Read
-`pipeline_output/sites/summary.json`: `answer` names the site with the largest
-change per hazard, and `b_crc_open.one_in_10` holds every site's 1-in-10-year
-value in 2025–2035 (`early`), 2070–2080 (`late`) and the `change`, for the
-hottest day (°C), wettest day (mm), hot days and wildfire weather (Fire Weather
-Index).
+`AREA` is the regions, countries and continent the sites cover (for example "United
+States and Canada, North America"), worked out by you. Add `--entity "NAME"` only
+when the person names whose sites these are (a company or portfolio): the dashboard
+subtitle then starts with it, otherwise it lists the site names. The run takes
+several minutes.
 
-The run also writes `pipeline_output/sites/sites.geojson`: one point per site with
-its `title` (site and city), `site`, `city` when known, and its early, late and change values per hazard (`tx_max_2025_2035`,
-`tx_max_2070_2080`, `tx_max_change` and the same for `rx1day`, `hot_days`, `fwi`).
+**Route 3: neither.** Never estimate or recall numbers. Say in two sentences what the
+screening would show, then offer: the free
+[Colab notebook](https://colab.research.google.com/github/RiskThinking/crc-docs/blob/main/notebooks/which_sites_are_most_at_risk.ipynb)
+(replace `SITES`, **Runtime → Run all**), or connecting CDT Express (custom connector
+named **CDT Express**, URL `https://mcp.riskthinking.ai/mcp`; steps in the
+[setup guide](https://github.com/RiskThinking/cdt-express-mcp#connect-by-url-recommended);
+a [trial](https://velo.riskthinking.ai/cdt-express) provides access). If downloads
+fail, ask to allow `pypi.org`, `raw.githubusercontent.com`, `data.riskthinking.ai`.
 
-**Map and files.** Build one self-contained HTML map of the sites on crc-viz's
-hazard map, coloured by the change in hottest day; every numeric field is offered
-as a colour field in the map's settings. Use this script, not a map of your own,
-and keep the **Settings** control floating over the map's upper-right corner (the
-script does this):
+## 3. Answer: four sections, always in this order
 
-```sh
-curl -fsSL -o build_map_page.py \
-  https://raw.githubusercontent.com/RiskThinking/crc-docs/main/tools/build_map_page.py
-python build_map_page.py pipeline_output/sites/sites.geojson --link
-python build_map_page.py pipeline_output/sites/sites.geojson \
-  --output pipeline_output/sites/map --title "Sites on the CRC map"
-```
+**Interpretation**, **Table**, **Charts**, **Dashboard and files**, every time, even
+when the conversation already has results for these sites: rerun and answer from the
+new files. Never link to earlier files or use a link instead of the chart.
 
-(Inside a crc-docs checkout use `tools/build_map_page.py`; the pipeline already
-writes the page and prints `Live map:` and `Map:` lines. If either line is
-missing from its output, run the commands above yourself before answering. The
-live link is very long: copy it from the output without editing, never
-truncate it, and if it is cut off, print it again with `--link`.)
+### Route 2: send `reply_final.md`
 
-**Always deliver all three outputs whenever you have sites to map, on any data
-route, without being asked:**
+Even if this conversation already has results for these places, run the pipeline
+again and send the new `reply_final.md`: a rerun reuses the cached downloads and takes
+seconds. Never answer from earlier output, from memory or from files of an earlier
+run. The file ends with a line starting `Run `: keep it, because it shows the answer
+is from this run.
 
-1. **Live map link.** `--link` prints `Live map: https://riskthinking.github.io/crc-docs/map/#...`,
-   a link to the hosted map viewer with every site packed into the text after
-   the `#`. Give it as a clickable link, copied exactly and in full, never
-   shortened or retyped. Do not start a local server, and do not show or embed
-   the map in a preview panel or the chat: it only works in a real browser tab.
-2. **Downloadable map file.** The second command writes `index.html` (about 3 MB,
-   everything inline) to `pipeline_output/sites/map/index.html`. Offer it as a
-   file to download in case the link fails, and say it opens in Chrome, Safari
-   or Firefox and needs internet for the basemap.
-3. **Downloadable GeoJSON.** Offer `pipeline_output/sites/sites.geojson` (one
-   point per site with its values) as a second file to download, and say it also
-   opens in QGIS, geojson.io or Kepler.gl.
+The pipeline writes `pipeline_output/sites/reply_final.md` with all four sections, the live link already in place, "How
+sure are we" and "Next step". Its text is printed at the end of the run between ANSWER START and ANSWER END (`cat` the file if that output was cut); send it unchanged, with three edits:
 
-If you run in a sandbox or chat host that can attach files (for example an
-outputs or downloads folder, or an artifact/file-sharing tool), copy `index.html`
-and `sites.geojson` there with descriptive names (for example
-`warehouses-map.html`, `warehouses-sites.geojson`) so they appear as downloads.
-Otherwise give each file's full absolute path. If you cannot run the script, say
-so and still give the path to `sites.geojson`. Never claim a map was shown or a
-file was provided if it was not. On the CDT route the same two commands work on
-the `sites.geojson` you wrote; if you have no coordinates, say there is no map.
+1. **Charts:** replace each of the two `[[CHART path="..." alt="..."]]` lines with
+   its image, in the same order, static and full chat width (not a thumbnail, file
+   name or link):
+   - **ChatGPT Work Mode:** run, from the skill folder,
+     `python3 scripts/prepare_inline_chart.py "<path>" --alt "<alt>"` (for a URL-only
+     run, download the helper from the same directory and revision) and paste the
+     one line it prints (once per chart), on its own line, outside a code block. If it reports the
+     image is too large, export a smaller PNG.
+   - **Another client with an image renderer:** use its final-message format.
+   - **No renderer, or it fails:** say so under Charts and keep the table.
 
-If a download is blocked, the sandbox probably limits internet access. Say so,
-and suggest allowing `pypi.org`, `raw.githubusercontent.com` and
-`data.riskthinking.ai`, or use Route 3.
+   If the file has `[[NO CHART ...]]`, run `python -m pip install matplotlib`, run the
+   pipeline again (the downloads are cached) and send the new `reply_final.md`; only if
+   that fails, draw the first chart with matplotlib (horizontal bars of the change in the hottest day (°C), one bar per site, largest first, value at the end of each bar, light red to dark red)
+   and show it the same way.
+2. **Link and files:** the live link is already the first bullet under Dashboard and
+   files. Keep that line exactly as printed, never retyped, shortened or reworded
+   (a full link of a few thousand characters is normal when the short-link service cannot be reached: paste it whole) and add no other link; the
+   rest of the list is final and file names are plain text. Never attach
+   `live_dashboard.html`. The pipeline
+   copies the files to the downloads folder (`/mnt/data` in ChatGPT,
+   `/mnt/user-data/outputs` in Claude): attach exactly those as download cards after
+   your closing lines. A rerun gets new file names from the pipeline: never rename files or retype the list. Never claim a file was provided if it was not.
+3. **Your words:** optionally up to two sentences after the interpretation bullets
+   about the person's situation. Never change a number or the section order.
 
-### Route 3: neither is available
+**The answer is the text the last run printed between ANSWER START and ANSWER END.**
+If the first run failed (a download or certificate error), rerun it; the rerun's answer
+is the whole answer, with its live link. A run that printed no ANSWER block has no
+answer: every run clears the old files, so never use an older `reply_final.md`, never
+write your own answer, never swap the link for the dashboard file, and never say a link
+could not be made when the pipeline printed one (a short link, or "Full link: N
+characters"). Say what failed instead.
 
-Do not estimate or recall numbers. Explain in two sentences what the screening
-would show, then offer both options:
+**The link is its own last step.** Its
+last printed line is the
+`- [Open the live dashboard](…)` line. Before sending, make sure the first bullet
+under Dashboard and files is exactly that line: same text, complete, never
+retyped, shortened or replaced by a description of the dashboard. If your answer's
+line differs, copy the printed one over it.
 
-- **Free, no setup:** open the
-  [Colab notebook](https://colab.research.google.com/github/RiskThinking/crc-docs/blob/main/notebooks/which_sites_are_most_at_risk.ipynb),
-  replace `SITES` in the first cell with the list and choose **Runtime → Run all**.
-- **Every emissions future, in this chat:** connect CDT Express. Add a custom
-  connection named **CDT Express** with the URL `https://mcp.riskthinking.ai/mcp`
-  and sign in (Claude: **Customize → Connectors → + Add → Add custom connector**;
-  ChatGPT: **Plugins → + → Add custom MCP server**; full steps in the
-  [setup guide](https://github.com/RiskThinking/cdt-express-mcp#connect-by-url-recommended)).
-  A [CDT Express trial](https://velo.riskthinking.ai/cdt-express) provides access.
+**The short link answer comes from "Ask first: the short link" above.** Do not ask again.
+- **They agree:** `--short-link yes`; the pipeline makes the short link.
+- **They decline, or your host blocks or reviews the call:** `--short-link no`. The
+  first bullet is then the full link the pipeline prints; paste it whole.
+- **The service cannot be reached:** the pipeline falls back to the full link by itself.
+- **The pipeline printed "Full link: N characters":** copy the last printed line
+  exactly, character for character, as the first bullet, and keep the note under it
+  (a long link can be cut or changed when copied; the dashboard file opens the same
+  dashboard). Never say you cannot copy it, never leave it out and never write a link of
+  your own.
 
-## 3. Answer
+If the run printed `No live dashboard built`, drop the link line, say so and give
+the table and chart; never write a link of your own.
 
-1. **Headline**, for example: "Of your ten warehouses, Toronto's hottest days
-   warm the most (+4.2 °C by 2070–2080), Phoenix gains the most hot days (+95)
-   and Atlanta's heaviest rain grows the most (+20 mm)."
-2. **Table:** one row per site, one column per hazard showing the change, with
-   units. Sort by the hazard the person cares about, or by hottest-day change.
-3. **Chart**, when you can draw one: for one hazard, a line per site from its
-   early value to its late value (or historical to future), sorted by the change.
-   On every route that has sites, follow the chart with a **Map and files** block
-   listing the live map link, the downloadable `index.html` map and the
-   downloadable `sites.geojson`, as described under Route 2. Include it every time.
-4. **How sure are we**, one or two lines: values describe an area of about
-   250 km² around each site, not the building; they come from climate models;
-   being exposed is not the same as being damaged, which also depends on the
-   building and how it is used.
-5. **Next step**, one line matching the route:
-   - Route 1: offer to compare emissions futures, add more hazards, or estimate
-     financial impact on the buildings with the same connection.
-   - Route 2: "This free data covers one high-emissions future. For other futures,
-     a historical baseline or financial impact, try a
-     [CDT Express trial](https://velo.riskthinking.ai/cdt-express)."
+The files are the dashboard, the two chart PNGs, `sites.geojson` (one point per site;
+also opens in QGIS, geojson.io or Kepler.gl) and `site_hazards.csv` (every value). Name how many sites you ran.
+
+### Route 1 (CDT): no pipeline, no `reply.md`
+
+Write the same sections: a headline naming the sites that change most and from what,
+and at most three bullets (name the route); a table of the 3 sites with the largest
+change in each hazard, combined, with one short column per hazard (hottest day °C,
+wettest day mm), changes with units, the highest value in each column in **bold**;
+one chart image with one horizontal-bar panel per hazard, one bar per site, sorted
+largest first, value at the bar end, each bar coloured by its change from `#fa9b75`
+(smallest in the panel) to `#a50f15` (largest), shown as in step 1 of Route 2; one line on how sure we are. In **Dashboard and files** give
+`sites.geojson` (CDT has no dashboard) and the chart PNG. Offer other
+emissions futures, more hazards, or financial impact on the buildings.
+
+**Before sending, check:** four headings; both charts visible under Charts; for Route 2 the
+first bullet under Dashboard and files is the full live link and the files are
+attached as download cards.
 
 ## Rules
 
-- Never invent or guess numbers. Report missing data as missing, not as safe.
-- Rank by the data, one hazard at a time; don't combine hazards into a made-up
-  overall score.
-- Name the source: "Riskthinking.AI Climate Digital Twin (CDT)" (licensed), or
-  "CRC Open by Riskthinking.AI, CC BY-NC 4.0" (free for non-commercial use).
-- SSP5-8.5 is a high-emissions future, not a prediction of what will happen.
-- Don't present a horizon such as 2080 as a weather forecast for that year; it
-  describes typical conditions around that time.
-- Don't ask for or display API keys; CDT access uses the connector's sign-in.
+- Never invent or guess numbers; report missing data as missing, not as safe.
+- Rank by the data, one hazard at a time; no made-up overall score. Exposed is not
+  the same as damaged.
+- Source line: "Riskthinking.AI Climate Digital Twin (CDT)" (licensed), or "CRC Open
+  by Riskthinking.AI, CC BY-NC 4.0" (free for non-commercial use).
+- SSP5-8.5 is a high-emissions future, not a prediction. A horizon such as 2080 is
+  typical conditions around then, not a forecast for that year.
+- Never ask for or show API keys; CDT uses the connector's sign-in.

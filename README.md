@@ -11,6 +11,12 @@ explains it, and a pipeline that runs it. The open toolkit
 the same curve format as CRC Open, so your own data, CRC Open and CDT can be
 compared like for like.
 
+> These notebooks, pipelines and skills use crc-sdk 1.2 and crc-framework 1.2.
+> Still on crc-sdk 0.x? Use the
+> [0.x edition (`v0.1.0`)](https://github.com/RiskThinking/crc-docs/tree/v0.1.0),
+> or move to 1.0 with the
+> [crc-sdk migration guide](https://github.com/RiskThinking/crc-sdk/blob/main/docs/migration-v1.md).
+
 ## Pick a question
 
 | Question | Ask an AI | Explore | Run at scale |
@@ -45,6 +51,28 @@ New to return periods and risk curves? Start with the five-minute primer:
   account is needed for the free parts. Saved charts are visible on GitHub.
 - **Run a pipeline.** Clone this repo, `uv sync --locked`, then `uv run python pipelines/<name>.py --help`.
   Each writes a `summary.json` with a plain-language answer and full provenance.
+
+## Dashboards
+
+When an assistant answers with CRC Open, every question skill ends with a dashboard
+you can open and share: a headline and bullets, a table that follows the switches
+(return period, hazard, view), and interactive charts. The company and sites
+dashboards add a map. You get it two ways:
+
+- **A live link.** The dashboard is packed into the link's `#` part, so nothing is
+  uploaded. To keep links short enough to paste, a link thins long distributions and
+  shows the 100 most exposed locations on its map (the page says so); the HTML file
+  below has every location. The link opens the hosted viewer in
+  [docs/dashboard](docs/dashboard/) on GitHub Pages
+  (`riskthinking.github.io/crc-docs/dashboard/`). The skill asks before it makes a
+  short link, which sends the dashboard's data to CRC's link service; without one, the full link is pasted with a note that a long link may be cut when
+  copied (the dashboard file opens the same dashboard).
+- **One HTML file.** The same dashboard as a single self-contained file that
+  opens in Chrome, Safari or Firefox (the map also needs internet for the basemap).
+
+The pipelines build both as their last step and print them. CDT-only answers have
+no dashboard, because they do not run a pipeline. How it is built and how to rebuild the hosted
+viewers: [docs/dashboard/README.md](docs/dashboard/README.md).
 
 ## What each data route gives you
 
